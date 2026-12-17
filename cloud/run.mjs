@@ -64,6 +64,13 @@ async function init(){
  }
  mkdirSync('work',{recursive:true})
  const rows=open(readFileSync('assets/topics.enc')).bytes.toString().trim().split(/\r?\n/).map(x=>x.split('|'))
+ if(env.GITHUB_EVENT_NAME==='push'&&s==='2026-12-18-1200'){
+   const archived=previous.find(r=>r.id===485960684&&r.name==='Arsip dialog 2026-12-18-1200 WIB')
+   const row=rows.find(r=>archived?.body.includes(r[2]))
+   if(!row)throw Error('Original script unavailable')
+   writeFileSync('work/job.json',JSON.stringify({slot:s,row,count:6}))
+   return
+ }
  const candidates=rowsFor(s,rows)
  const samples=await trend(candidates[0])
  const score=r=>[...new Set(r.slice(2).join(' ').toLowerCase().match(/[a-z]{5,}/g))].filter(w=>samples.some(x=>x.includes(w))).length
@@ -89,7 +96,7 @@ async function review(){
    if(a.state!=='uploaded'||a.size!==data.length)throw Error('Incomplete draft')
  }
  const url='https://github.com/'+repo+'/actions/workflows/approve.yml'
- const body=['Dialog bersuara ? Musik mingguan Sabtu?Jumat', 'Unduh video.mp4 dan caption.txt untuk Instagram. Jangan klik Publish release.',
+ const body=['Narasi lengkap dari pembuka hingga penutup. Musik berganti setiap Sabtu.', 'Unduh video.mp4 dan caption.txt untuk Instagram. Jangan klik Publish release.',
   'Jika setuju, buka [Setujui video]('+url+'), pilih Run workflow pada main dan masukkan kode ini:',code,
   'Riset Apify: '+count+' sampel. Pilihan naskah dari bank internal.',caption].join('\n\n')
  await gh('/releases/'+r.id,{name:'Tinjau '+s+' WIB',draft:true,body},'PATCH')

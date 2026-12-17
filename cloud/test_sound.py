@@ -1,8 +1,8 @@
-﻿from datetime import date,timedelta
+from datetime import date,timedelta
 import unittest
 import numpy as np
 from sound import week,score
-from voices import CAST,PROFILES,cues
+from voices import CAST,PROFILES,cues,DOMAINS
 
 class SoundTests(unittest.TestCase):
     def test_saturday_wib(self):
@@ -17,12 +17,20 @@ class SoundTests(unittest.TestCase):
         np.testing.assert_array_equal(a,score('2026-12-25-1800'))
         self.assertFalse(np.array_equal(a,score('2026-12-26-1200')))
         self.assertFalse(np.array_equal(a,score('2026-12-18-1800')))
+    def test_promo_endings(self):
+        for domain,pronunciation in DOMAINS.items():
+            lines=list(cues([domain,'kantor']+['test']*10))
+            self.assertEqual(lines[-1][3],'Coba cek '+pronunciation+'.')
+        self.assertEqual(DOMAINS['vardora.io'],'Vardora titik ai o')
     def test_speakers(self):
         self.assertEqual(len(set(PROFILES.values())),4)
         for room,names in CAST.items():
-            lines=list(cues(['-',room]+list(range(10))))
-            self.assertEqual([line[2] for line in lines[:4]],[names[2],names[1],names[0],names[1]])
-            self.assertEqual([line[3] for line in lines],list(range(1,10)))
+            lines=list(cues(['-',room]+list(map(str,range(10)))))
+            self.assertEqual([line[2] for line in lines[1:5]],[names[2],names[1],names[0],names[1]])
+            self.assertEqual([line[3] for line in lines[1:5]+lines[6:11]],list(map(str,range(1,10))))
+            self.assertEqual(lines[0][3],'Pi o vi. 0')
+            self.assertEqual(lines[5][3],'Empat langkah praktis.')
+            self.assertEqual(lines[-1][3],'Simpan tips ini. Ceritakan di komentar!')
             self.assertEqual(set(names),{line[2] for line in lines})
             for (start,dur,_,_),nxt in zip(lines,lines[1:]):
                 self.assertLessEqual(start+dur,nxt[0])

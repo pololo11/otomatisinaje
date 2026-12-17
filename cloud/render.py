@@ -1,5 +1,5 @@
-from voices import CAST,SPEAKERS
-from sound import soundtrack
+from voices import CAST,SPEAKERS,ending
+from sound import soundtrack,DURATION
 import os,sys,subprocess as sp,math,random,wave,json,shutil
 from pathlib import Path
 from functools import lru_cache
@@ -62,25 +62,34 @@ def panel(i):
    d.rectangle((x,y,x+6,y+12),rng.choice(['#ffdc61','#55edc7','#ff609f']))
   label(d,cta,355,232,606,47,paper,3)
   d.rounded_rectangle((58,370,655,546),40,'#ffdc61')
-  label(d,'Coba cek' if brand!='-' else 'Simpan tips ini',356,416,560,30,ink)
-  label(d,brand if brand!='-' else 'Ceritakan di komentar!',356,481,555,39,ink,2)
+  lead,tail=ending(brand)
+  label(d,lead,356,416,560,30,ink)
+  label(d,tail,356,481,555,39,ink,2)
  return im
 cards=[panel(i) for i in range(6)]
-times=[0,4,8,12,16,30,36]
-soundtrack(item,ff)
+starts=soundtrack(item,ff)
+times=[starts[i] for i in (1,2,3,4,5,10)]
+print('Cue starts:',[round(t,2) for t in starts])
 # Keep the original moving character footage below the new dialogue.
 start={'kamar':2.1,'kantor':2.1,'toko':2.2}[room]
-cmd=[ff,'-y','-loglevel','error','-ss',str(start),'-i',room+'.mp4','-f','rawvideo','-pix_fmt','rgb24','-s','720x629','-r','15','-i','-','-i','music.wav','-filter_complex','[0:v]fps=30,trim=end_frame=435,setpts=PTS-STARTPTS,scale=720:1280,setsar=1,loop=loop=2:size=435:start=0[base];[base][1:v]overlay=0:0:shortest=1[v]','-map','[v]','-map','2:a','-t','36','-c:v','libx264','-threads','3','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','video.mp4']
+cmd=[ff,'-y','-loglevel','error','-ss',str(start),'-i',room+'.mp4','-f','rawvideo','-pix_fmt','rgb24','-s','720x629','-r','15','-i','-','-i','music.wav','-filter_complex','[0:v]fps=30,trim=end_frame=435,setpts=PTS-STARTPTS,scale=720:1280,setsar=1,loop=loop=2:size=435:start=0[base];[base][1:v]overlay=0:0:shortest=1[v]','-map','[v]','-map','2:a','-t',str(DURATION),'-c:v','libx264','-threads','3','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','video.mp4']
 p=sp.Popen(cmd,stdin=sp.PIPE)
-for k in range(540):
+for k in range(15*DURATION):
  t=k/15;i=sum(t>=x for x in times)-1
- im=cards[i].copy();d=ImageDraw.Draw(im)
- d.rounded_rectangle((42,28,668,36),4,'#8079a7');d.rounded_rectangle((42,28,45+int(623*t/36),36),4,'#ffce48')
- if i==4:
-  y=257+90*int((t-16)/3.5)
+ im=cards[max(i,0)].copy();d=ImageDraw.Draw(im)
+ if i<0:
+  d.rectangle((0,110,719,628),fill=ink)
+  label(d,'POV',355,204,560,45,'#ffda66')
+  label(d,hook,355,359,600,55,paper,4)
+  label(d,'Suara '+names[0],355,558,520,30,'#ffda66')
+ d.rounded_rectangle((42,28,668,36),4,'#8079a7');d.rounded_rectangle((42,28,45+int(623*t/DURATION),36),4,'#ffce48')
+ if i==5 and t>=starts[11]:
+  d.rounded_rectangle((52,364,661,552),42,outline=paper,width=5)
+ if i==4 and t>=starts[6]:
+  y=257+90*sum(t>=x for x in starts[7:10])
   d.rounded_rectangle((46,y-42,658,y+42),18,outline=blue,width=3)
  p.stdin.write(im.tobytes())
 p.stdin.close()
 if p.wait():raise RuntimeError('encode failed')
 probe=sp.run([ff,'-i','video.mp4','-map','0:v','-map','0:a','-f','null','-'],stderr=sp.PIPE,text=True,check=True)
-if 'Duration: 00:00:36' not in probe.stderr or '720x1280' not in probe.stderr:raise RuntimeError('bad media')
+if f'Duration: 00:00:{DURATION}' not in probe.stderr or '720x1280' not in probe.stderr:raise RuntimeError('bad media')
