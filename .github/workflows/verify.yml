@@ -1,0 +1,34 @@
+name: Verify setup
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test
+      - name: Check configuration without posting
+        env:
+          VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          YOUTUBE_CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID }}
+          TIKTOK_CHANNEL_ID: ${{ secrets.TIKTOK_CHANNEL_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          import {accounts,select} from './buffer.mjs'
+          import {fingerprint} from './approve.mjs'
+          try {
+            fingerprint(Buffer.from('check'))
+            if(!process.env.YOUTUBE_CHANNEL_ID || !process.env.TIKTOK_CHANNEL_ID) process.exit(1)
+            select(await accounts(),process.env)
+          } catch { process.exit(1) }
+          JS
