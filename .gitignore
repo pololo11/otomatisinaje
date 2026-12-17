@@ -1,0 +1,15 @@
+.env*
+*.mp4
+*.sqlite*
+*.log
+.render/
+drafts/
+inbox/
+referensi/
+__pycache__/
+STUDIO.md
+caption-*.txt
+draf-*.md
+jadwal-*.mjs
+studio.py
+voice.py
