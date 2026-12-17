@@ -2,7 +2,7 @@ name: Verify setup
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/verify.yml']
+    paths: ['.github/workflows/verify.yml', 'cloud/*.mjs', 'cloud/*.py', '*.test.mjs']
 permissions:
   contents: read
 jobs:

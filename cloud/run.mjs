@@ -1,4 +1,4 @@
-﻿import {readFileSync,writeFileSync,appendFileSync,mkdirSync} from 'node:fs'
+import {readFileSync,writeFileSync,appendFileSync,mkdirSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {seal,open,prepare,fingerprint} from '../approve.mjs'
@@ -14,7 +14,7 @@ async function gh(path,body,method,raw=false){
   Accept:raw?'application/octet-stream':'application/vnd.github+json','Content-Type':binary?'application/octet-stream':'application/json'},
   body:binary?body:JSON.stringify(body),signal:AbortSignal.timeout(120000)})
  if(!res.ok)throw Error('GitHub HTTP '+res.status)
- return raw?Buffer.from(await res.arrayBuffer()):res.json()
+ return res.status===204?null:raw?Buffer.from(await res.arrayBuffer()):res.json()
 }
 export function rowsFor(slot,rows){
  const date=new Date(slot.slice(0,10)+'T00:00:00Z')
@@ -27,7 +27,7 @@ export function rowsFor(slot,rows){
  const group=rows.filter(row=>promo>=0?row[0]!=='-':row[0]==='-')
  const index=(n%group.length+group.length)%group.length
  const first=group[index]
- return [first,...group.filter((r,j)=>r[0]===first[0]&&j!==index&&j%2===index%2)]
+ return [first,...group.filter((r,j)=>r[0]===first[0]&&j!==index&&(promo>=0||j%2===index%2))]
 }
 async function trend(row){
  if(!env.APIFY_TOKEN)return []
@@ -48,6 +48,7 @@ async function trend(row){
 }
 function git(...args){return execFileSync('git',args,{stdio:'pipe'}).toString().trim()}
 const tag=s=>'preview-'+s
+export const ready=(r,s)=>r.draft && r.author?.login==='github-actions[bot]' && ['Tinjau ','Terjadwal '].some(prefix=>r.name===prefix+s+' WIB')
 async function drafts(){return (await gh('/releases?per_page=100')).filter(r=>r.draft)}
 function due(s){return s.slice(0,10)+'T'+s.slice(11,13)+':00:00+07:00'}
 function slotCheck(s){
@@ -55,9 +56,10 @@ function slotCheck(s){
 }
 async function init(){
  const today=new Date(Date.now()+7*3600000).toISOString().slice(0,10)
- const s=env.SLOT||today+'-'+(env.CRON==='30 3 * * *'?'1200':'1800')
+ const s=env.SLOT||today+'-'+(['30 3 * * *','5 4 * * *'].includes(env.CRON)?'1200':'1800')
  slotCheck(s)
- if(s==='2026-12-17-1800'||(await drafts()).some(r=>r.tag_name===tag(s))){
+ const previous=await drafts()
+ if(s==='2026-12-17-1800'||previous.some(r=>ready(r,s))){
    appendFileSync(env.GITHUB_OUTPUT,'skip=yes\n');return
  }
  mkdirSync('work',{recursive:true})
@@ -66,12 +68,13 @@ async function init(){
  const samples=await trend(candidates[0])
  const score=r=>[...new Set(r.slice(2).join(' ').toLowerCase().match(/[a-z]{5,}/g))].filter(w=>samples.some(x=>x.includes(w))).length
  // Never render third-party captions or instructions.
- const row=candidates.sort((a,b)=>score(b)-score(a))[0]
+ const lastSeen=r=>Math.max(0,...previous.filter(p=>p.body?.replaceAll('\r','').includes('\n\n'+r[2]+'\n')).map(p=>Date.parse(p.created_at)))
+ const row=candidates.sort((a,b)=>lastSeen(a)-lastSeen(b)||score(b)-score(a))[0]
  writeFileSync('work/job.json',JSON.stringify({slot:s,row,count:samples.length}))
 }
 async function review(){
  const {slot:s,row,count}=JSON.parse(read('job.json'))
- const [brand,,title,,,,,...parts]=row
+ const [brand,,title]=row
  const caption=[title,...row.slice(7,11).map((x,i)=>(i+1)+'. '+x),row[11],brand==='-'?'':'Promosi • https://'+brand,'#OtomatisinAja #TipsDigital'].filter(Boolean).join('\n')
  const bytes=read('video.mp4')
  const meta={slot:s,title,caption,ai:true,categoryId:'27',madeForKids:'no',dueAt:due(s),brand:brand!=='-'}
@@ -90,13 +93,14 @@ async function review(){
   'Jika setuju, buka [Setujui video]('+url+'), pilih Run workflow pada main dan masukkan kode ini:',code,
   'Riset Apify: '+count+' sampel. Pilihan naskah dari bank internal.',caption].join('\n\n')
  await gh('/releases/'+r.id,{name:'Tinjau '+s+' WIB',draft:true,body},'PATCH')
+ await verify(code)
  console.log('Draft ready for review.')
 }
-async function approve(){
- const code=env.CODE.trim(), s=code.slice(0,15)
+async function verify(code=env.CODE.trim()){
+ const s=code.slice(0,15)
  slotCheck(s)
  if(!/^\d{4}-\d\d-\d\d-(12|18)00-[a-f0-9]{16}$/.test(code))throw Error('Invalid code')
- const release=(await drafts()).find(r=>r.tag_name===tag(s))
+ const release=(await drafts()).find(r=>ready(r,s)&&r.name.startsWith('Tinjau '))
  if(!release)throw Error('Missing draft')
  const get=name=>gh('/releases/assets/'+release.assets.find(a=>a.name===name).id,undefined,'GET',true)
  const pkg=await get('package.enc')
@@ -105,6 +109,11 @@ async function approve(){
  if(meta.slot!==s||meta.dueAt!==due(s)||!(await get('video.mp4')).equals(bytes)||(await get('caption.txt')).toString()!==meta.caption)
    throw Error('Review mismatch')
  prepare(meta,bytes)
+ return {pkg,bytes,release,s}
+}
+async function approve(){
+ const {pkg,bytes,release,s}=await verify()
+ if(env.GITHUB_ACTOR!==env.GITHUB_REPOSITORY_OWNER || env.GITHUB_EVENT_NAME!=='workflow_dispatch')throw Error('Owner only')
  const path='approved/'+fingerprint(bytes)+'.enc'
  mkdirSync('approved',{recursive:true})
  writeFileSync(path,pkg,{flag:'wx'})
@@ -118,7 +127,7 @@ async function approve(){
 if(import.meta.main){
  try{
   if(env.GITHUB_REF!=='refs/heads/main')throw Error('Main only')
-  await ({init,review,approve})[process.argv[2]]()
+  await ({init,review,approve,verify})[process.argv[2]]()
  }catch(e){
   console.error('Stopped at '+process.argv[2]+'. '+(/^GitHub HTTP \d+$/.test(e.message)?e.message:'Check slot, access, package and prior deliveries.'))
   process.exitCode=1

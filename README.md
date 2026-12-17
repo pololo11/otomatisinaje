@@ -1,13 +1,20 @@
-# Approved video delivery
+﻿# Otomatisin Aja
 
-The editor prepares a local MP4 and caption for review. Keep drafts, original assets, and keys outside Git. After approval for that exact video, use Node 24 from the repository root with the local key in .env.publish.
+## Tinjau dari HP
 
-    node --env-file=.env.publish approve.mjs --approved YYYY-MM-DD 1200 "Title" no yes
+1. Login dengan akun pemilik di browser dan buka [Releases](https://github.com/pololo11/otomatisinaje/releases). Pilih **Tinjau** sesuai tanggal dan jam tayang WIB. Draf hanya tersedia untuk akun dengan akses tulis. Jangan klik **Publish release** karena repositori ini publik.
+2. Unduh video.mp4 dan caption.txt untuk ditinjau dan digunakan di Instagram. File package.enc dipakai mesin. Draf berisi media asli, sedangkan komit Git hanya menyimpan materi terenkripsi.
+3. Jika sudah setuju, salin kode dari draf ke [Setujui video](https://github.com/pololo11/otomatisinaje/actions/workflows/approve.yml) → **Run workflow** pada main. Centang persetujuan kemudian jalankan. Lakukan untuk tiap video sebelum waktu tayang. Tanpa persetujuan, draf tetap privat.
+4. Tunggu tanda berhasil pada workflow. Periksa jadwal TikTok dan YouTube Shorts di Buffer. Jika ada kegagalan, periksa kedua kanal sebelum melakukan pemulihan. Jangan mengunggah ulang tanpa pemeriksaan.
 
-Use 1200 or 1800 WIB daily. Use educational comedy every day, with soft selling only on Wednesday, Friday, Saturday and Sunday. The last two arguments specify made for kids and AI disclosure. Place video.mp4 and caption.txt in drafts/YYYY-MM-DD/1200/ or the equivalent evening folder. Only approve content you have reviewed, with the right audience and disclosure settings.
+## Jadwal WIB
 
-The script commits one encrypted package and pushes it to main. GitHub Actions decrypts that package, claims its identifier using a Git tag and schedules YouTube Shorts and TikTok via Buffer. Instagram stays manual. Check both posts in Buffer. An existing claim blocks retries even if a network error occurred. Inspect both channels before manually recovering a failed delivery. Never delete a claim for a confirmed post.
+Produksi siang dimulai pukul 10.30 dengan target draf tersedia pukul 11.30 untuk tayang pukul 12.00. Produksi sore dimulai pukul 14.00 dengan target draf tersedia pukul 15.00 untuk tayang pukul 18.00. Draf muncul setelah render selesai. GitHub bisa menunda cron. Buka [Produksi harian](https://github.com/pololo11/otomatisinaje/actions/workflows/production.yml) untuk memeriksa atau menjalankan slot yang belum tersedia secara manual dengan format YYYY-MM-DD-1200 atau YYYY-MM-DD-1800. Setelah 60 hari tanpa aktivitas repo publik, cek apakah jadwal perlu diaktifkan kembali.
 
-Set VIDEO_KEY (64 random hex characters), BUFFER_API_KEY, YOUTUBE_CHANNEL_ID and TIKTOK_CHANNEL_ID as repository secrets. Keep VIDEO_KEY identical locally. Restrict write access to trusted maintainers. Git history retains encrypted packages, sizes and timestamps. Public workflow logs must never include plaintext or credentials.
+Soft selling hanya Rabu, Jumat, Sabtu, Minggu. Hari lainnya untuk edukasi dengan humor. Produksi memilih naskah dari bank terenkripsi, merotasi acara dan produk, memanfaatkan kecocokan kata dari sampel Apify bila tersedia, dan mengutamakan naskah yang belum digunakan. Naskah dapat berulang sesudah bank habis. Isi video pihak ketiga tidak disalin. Animasi karakter berasal dari klip referensi. Teks, indikator waktu dan musik dibuat saat render.
 
-Run node --test for offline tests. Legacy inbox mode bypasses Git and must remain stopped for this workflow.
+## Pemeliharaan
+
+Runner GitHub menggunakan Node 24, Python, Pillow, NumPy, FFmpeg dan DejaVu Sans. Jalankan node --test untuk pengujian lokal. Simpan VIDEO_KEY sebagai 64 digit heksadesimal di luar Git. Jangan mengganti kunci tanpa mengenkripsi ulang aset dan memperhitungkan draf tertunda. Gunakan GitHub Actions secrets BUFFER_API_KEY, YOUTUBE_CHANNEL_ID, TIKTOK_CHANNEL_ID dan APIFY_TOKEN. Batasi akses tulis hanya untuk pengelola tepercaya.
+
+Sesudah persetujuan, workflow mencocokkan hash paket, video, caption dan jam tayang. Paket dikomit dalam bentuk terenkripsi, kemudian job yang sama memanggil Buffer. Tag claim mencegah pengiriman ulang. Jika permintaan berhenti sesudah penguncian, periksa status di Buffer. Jangan jalankan watcher lokal bersamaan.

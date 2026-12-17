@@ -10,3 +10,13 @@ test('four promotional days, three educational days, two independent slots',()=>
   for(const row of picks)assert.equal(row[0]==='-',[21,22,24].includes(day))
  }
 })
+import {ready} from './run.mjs'
+test('identify private GitHub drafts by slot even with a temporary tag',()=>{
+ const s='2026-12-18-1200'
+ const r={name:'Tinjau '+s+' WIB',tag_name:'untagged-123',draft:true,author:{login:'github-actions[bot]'}}
+ assert.ok(ready(r,s))
+ assert.ok(ready({...r,name:'Terjadwal '+s+' WIB'},s))
+ assert.ok(!ready({...r,draft:false},s))
+ assert.ok(!ready(r,'2026-12-18-1800'))
+ assert.ok(!ready({...r,author:{login:'other'}},s))
+})
