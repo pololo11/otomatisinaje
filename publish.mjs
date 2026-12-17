@@ -12,16 +12,22 @@ async function claim(id){
   })
   if(res.status!==201)throw Error('Claim unavailable')
 }
+// prepare() validates the fixed WIB timestamp before routing.
+export function manualYouTube(dueAt,mode=process.env.YOUTUBE_SLOTS){
+  return mode!=='both' && dueAt.slice(0,10)>='2026-12-19' && dueAt.slice(11,16)==='12:00'
+}
 export async function deliver(data,path,lock=claim,lookup=accounts,store=upload,send=graphql){
   const {meta,bytes}=open(data)
   const id=fingerprint(bytes)
   if(path!=='approved/'+id+'.enc')throw Error('Invalid filename')
   const posts=prepare(meta,bytes)
+  const youtubeManual=manualYouTube(meta.dueAt)
   const channels=select(await lookup(),process.env)
   await lock(id)
   const asset=await store('video.mp4',bytes,channels[0].org)
   let failed=false, youtubeLimited=false
   for(const [i,c] of channels.entries()){
+    if(c.service==='youtube' && youtubeManual)continue
     try {
       const input={...posts[i],channelId:c.id,assets:[{video:{id:asset}}]}
       const result=(await send(mutation,{input})).createPost
@@ -40,7 +46,7 @@ export async function deliver(data,path,lock=claim,lookup=accounts,store=upload,
     }
   }
   if(failed)throw Error('Check Buffer')
-  return {youtubeLimited}
+  return {youtubeLimited,youtubeManual}
 }
 if(import.meta.main){
   try{

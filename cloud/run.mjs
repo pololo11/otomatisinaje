@@ -107,7 +107,7 @@ async function review(){
  }
 
  const body=['Narasi lengkap dari pembuka hingga penutup. Musik berganti setiap Sabtu.', 'Unduh video.mp4 dan caption.txt untuk Instagram. Jangan klik Publish release.',
-  'Pratinjau Instagram. Penjadwalan otomatis ke TikTok dan YouTube Shorts.',
+  'Pratinjau untuk Instagram manual. Status kanal tertera setelah penjadwalan.',
   'Riset Apify: '+count+' sampel. Pilihan naskah dari bank internal.',caption].join('\n\n')
  await gh('/releases/'+r.id,{name:'Tinjau '+s+' WIB',draft:true,body},'PATCH')
  writeFileSync('work/delivery-code',code)
@@ -137,9 +137,10 @@ async function schedule(){
  git('-c','user.name=github-actions[bot]','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit','-m','Archive encrypted video before automatic scheduling','--',path)
  git('push','origin','HEAD:main')
  // GITHUB_TOKEN pushes do not trigger another push workflow.
- const {youtubeLimited}=await deliver(pkg,path)
- const prefix=youtubeLimited?'Terjadwal TikTok saja ':'Terjadwal '
- const body=youtubeLimited?'YouTube belum terjadwal karena batas harian.\n\n'+release.body:release.body
+ const {youtubeLimited,youtubeManual}=await deliver(pkg,path)
+ const prefix=(youtubeLimited||youtubeManual)?'Terjadwal TikTok saja ':'Terjadwal '
+ const body=youtubeManual?'TikTok terjadwal. Unduh video dan caption untuk YouTube manual. Slot YouTube otomatis pukul 18.00 WIB.\n\n'+release.body
+   :youtubeLimited?'YouTube belum terjadwal karena batas harian.\n\n'+release.body:release.body
  await gh('/releases/'+release.id,{name:prefix+s+' WIB',body,draft:true},'PATCH')
 }
 if(import.meta.main){

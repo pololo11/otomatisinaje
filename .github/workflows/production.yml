@@ -62,6 +62,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
+          YOUTUBE_SLOTS: ${{ vars.YOUTUBE_SLOTS }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           YOUTUBE_CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID }}
           TIKTOK_CHANNEL_ID: ${{ secrets.TIKTOK_CHANNEL_ID }}

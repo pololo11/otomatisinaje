@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {seal,open,fingerprint,prepare} from './approve.mjs'
-import {deliver} from './publish.mjs'
+import {deliver,manualYouTube} from './publish.mjs'
 process.env.VIDEO_KEY='ab'.repeat(32)
 const bytes=Buffer.from('0000ftyp-simulated')
-const meta={title:'Private content',caption:'Confidential caption',madeForKids:'no',ai:true,dueAt:'2099-12-18T12:00:00+07:00'}
+const meta={title:'Private content',caption:'Confidential caption',madeForKids:'no',ai:true,dueAt:'2099-12-18T18:00:00+07:00'}
 const data=seal(meta,bytes)
 const path='approved/'+fingerprint(bytes)+'.enc'
 test('encrypt and authenticate metadata and video',()=>{
@@ -53,4 +53,27 @@ test('a YouTube daily limit preserves TikTok delivery and reports partial status
     })
   assert.deepEqual(calls,['youtube','tiktok'])
   assert.equal(result.youtubeLimited,true)
+})
+test('reserve YouTube for 18 WIB starting Saturday, without changing Friday',()=>{
+  assert.equal(manualYouTube('2026-12-18T12:00:00+07:00'),false)
+  for(const day of [19,20,21,22,23,24,25]){
+    const noon='2026-12-'+day+'T12:00:00+07:00'
+    assert.equal(manualYouTube(noon),true)
+    assert.equal(manualYouTube(noon.replace('T12','T18')),false)
+    assert.equal(manualYouTube(noon,'both'),false)
+  }
+})
+test('noon submits only the TikTok payload and retains the review package',async()=>{
+  const pkg=seal({...meta,dueAt:'2099-12-18T12:00:00+07:00'},bytes)
+  const sent=[]
+  const result=await deliver(pkg,path,async()=>{},async()=>['youtube','tiktok'].map(service=>({service,id:service,org:'one'})),
+    async()=>'video',async(_, {input})=>{
+      sent.push(input.channelId)
+      assert.equal(input.metadata.youtube,undefined)
+      assert.equal(input.metadata.tiktok.isAiGenerated,true)
+      return {createPost:{post:{...input,status:'scheduled'}}}
+    })
+  assert.deepEqual(sent,['tiktok'])
+  assert.deepEqual(result,{youtubeManual:true,youtubeLimited:false})
+  assert.equal(open(pkg).meta.caption,meta.caption)
 })
