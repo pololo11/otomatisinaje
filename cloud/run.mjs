@@ -24,6 +24,10 @@ export function rowsFor(slot,rows){
  // Friday, Saturday, Sunday, Wednesday
  const promo=[0,1,2,5].indexOf(weekday)
  const n=2*(promo>=0?week*4+promo:week*3+[3,4,6].indexOf(weekday))+(slot.endsWith('1800')?1:0)
+ if(slot==='2026-12-18-1800'){
+   const episodes=rows.filter(r=>r[0]==='vardora.io')
+   if(episodes.length) return [episodes.at(-1)]
+ }
  const group=rows.filter(row=>promo>=0?row[0]!=='-':row[0]==='-')
  const index=(n%group.length+group.length)%group.length
  const first=group[index]
@@ -75,7 +79,8 @@ async function init(){
 async function review(){
  const {slot:s,row,count}=JSON.parse(read('job.json'))
  const [brand,,title]=row
- const caption=[title,...row.slice(7,11).map((x,i)=>(i+1)+'. '+x),row[11],brand==='-'?'':'Promosi • https://'+brand,'#OtomatisinAja #TipsDigital'].filter(Boolean).join('\n')
+ const tags={'vardora.io':'#Vardora #TipsKonten #KreatorIndonesia','kilatinstore.com':'#TopUpGame #TipsGaming','kilatin.store':'#TipsAI #DeveloperIndonesia','kantor.lestariakdemika.com':'#TipsUMKM #BisnisOnline','lestariinformatika.com':'#BisnisDigital #TipsUMKM'}
+ const caption=[title,...row.slice(7,11).map((x,i)=>(i+1)+'. '+x),row[11],brand==='-'?'':'Promosi • https://'+brand,'#OtomatisinAja #TipsDigital '+(tags[brand]||'#TipsPraktis')].filter(Boolean).join('\n')
  const bytes=read('video.mp4')
  const meta={slot:s,title,caption,ai:true,categoryId:'27',madeForKids:'no',dueAt:due(s),brand:brand!=='-'}
  prepare(meta,bytes)
@@ -88,13 +93,12 @@ async function review(){
    const a=await gh('https://uploads.github.com/repos/'+repo+'/releases/'+r.id+'/assets?name='+name,data)
    if(a.state!=='uploaded'||a.size!==data.length)throw Error('Incomplete draft')
  }
- const url='https://github.com/'+repo+'/actions/workflows/approve.yml'
+
  const body=['Narasi lengkap dari pembuka hingga penutup. Musik berganti setiap Sabtu.', 'Unduh video.mp4 dan caption.txt untuk Instagram. Jangan klik Publish release.',
-  'Jika setuju, buka [Setujui video]('+url+'), pilih Run workflow pada main dan masukkan kode ini:',code,
+  'Pratinjau Instagram. Penjadwalan otomatis ke TikTok dan YouTube Shorts.',
   'Riset Apify: '+count+' sampel. Pilihan naskah dari bank internal.',caption].join('\n\n')
  await gh('/releases/'+r.id,{name:'Tinjau '+s+' WIB',draft:true,body},'PATCH')
- await verify(code)
- console.log('Draft ready for review.')
+ writeFileSync('work/delivery-code',code)
 }
 async function verify(code=env.CODE.trim()){
  const s=code.slice(0,15)
@@ -111,14 +115,14 @@ async function verify(code=env.CODE.trim()){
  prepare(meta,bytes)
  return {pkg,bytes,release,s}
 }
-async function approve(){
- const {pkg,bytes,release,s}=await verify()
- if(env.GITHUB_ACTOR!==env.GITHUB_REPOSITORY_OWNER || env.GITHUB_EVENT_NAME!=='workflow_dispatch')throw Error('Owner only')
+async function schedule(){
+ if(!['schedule','push'].includes(env.GITHUB_EVENT_NAME) && !(env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER)) throw Error('Unauthorized event')
+ const {pkg,bytes,release,s}=await verify(read('delivery-code').toString().trim())
  const path='approved/'+fingerprint(bytes)+'.enc'
  mkdirSync('approved',{recursive:true})
  writeFileSync(path,pkg,{flag:'wx'})
  git('add','--',path)
- git('-c','user.name=github-actions[bot]','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit','-m','Archive approved encrypted video','--',path)
+ git('-c','user.name=github-actions[bot]','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit','-m','Archive encrypted video before automatic scheduling','--',path)
  git('push','origin','HEAD:main')
  // GITHUB_TOKEN pushes do not trigger another push workflow.
  await deliver(pkg,path)
@@ -127,7 +131,7 @@ async function approve(){
 if(import.meta.main){
  try{
   if(env.GITHUB_REF!=='refs/heads/main')throw Error('Main only')
-  await ({init,review,approve,verify})[process.argv[2]]()
+  await ({init,review,schedule,verify})[process.argv[2]]()
  }catch(e){
   console.error('Stopped at '+process.argv[2]+'. '+(/^GitHub HTTP \d+$/.test(e.message)?e.message:'Check slot, access, package and prior deliveries.'))
   process.exitCode=1

@@ -1,5 +1,8 @@
 name: Produksi harian
 on:
+  push:
+    branches: [main]
+    paths: ['cloud/first-evening']
   schedule:
     - cron: '30 3 * * *'
     - cron: '5 4 * * *'
@@ -24,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          persist-credentials: true
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -32,7 +35,7 @@ jobs:
       - id: plan
         run: node cloud/run.mjs init
         env:
-          SLOT: ${{ inputs.slot }}
+          SLOT: ${{ github.event_name == 'push' && '2026-12-18-1800' || inputs.slot }}
           CRON: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ github.token }}
           VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
@@ -56,3 +59,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
+      - if: steps.plan.outputs.skip != 'yes'
+        name: Archive encrypted package and schedule both channels
+        run: node cloud/run.mjs schedule
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          YOUTUBE_CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID }}
+          TIKTOK_CHANNEL_ID: ${{ secrets.TIKTOK_CHANNEL_ID }}

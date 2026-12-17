@@ -20,3 +20,7 @@ test('identify private GitHub drafts by slot even with a temporary tag',()=>{
  assert.ok(!ready(r,'2026-12-18-1800'))
  assert.ok(!ready({...r,author:{login:'other'}},s))
 })
+test('evening Vardora episode differs from the noon preview',()=>{
+ const episodes=[['vardora.io','office'],['other','test'],['vardora.io','room']]
+ assert.deepEqual(rowsFor('2026-12-18-1800',episodes),[episodes[2]])
+})
