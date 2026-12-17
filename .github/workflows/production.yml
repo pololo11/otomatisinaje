@@ -1,5 +1,8 @@
 name: Produksi harian
 on:
+  push:
+    branches: [main]
+    paths: ['cloud/voice-upgrade']
   schedule:
     - cron: '30 3 * * *'
     - cron: '5 4 * * *'
@@ -32,7 +35,7 @@ jobs:
       - id: plan
         run: node cloud/run.mjs init
         env:
-          SLOT: ${{ inputs.slot }}
+          SLOT: ${{ github.event_name == 'push' && '2026-12-18-1200' || inputs.slot }}
           CRON: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ github.token }}
           VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
@@ -42,11 +45,15 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg python3-pil python3-numpy fonts-dejavu-core
       - if: steps.plan.outputs.skip != 'yes'
-        run: node cloud/assets.mjs
+        run: |
+          node cloud/assets.mjs
+          node cloud/audio-assets.mjs
         env:
           VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
       - if: steps.plan.outputs.skip != 'yes'
-        run: /usr/bin/python3 cloud/render.py
+        run: |
+          /usr/bin/python3 cloud/test_sound.py
+          /usr/bin/python3 cloud/render.py
       - if: steps.plan.outputs.skip != 'yes'
         run: node cloud/run.mjs review
         env:

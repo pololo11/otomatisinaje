@@ -18,3 +18,8 @@ Soft selling hanya Rabu, Jumat, Sabtu, Minggu. Hari lainnya untuk edukasi dengan
 Runner GitHub menggunakan Node 24, Python, Pillow, NumPy, FFmpeg dan DejaVu Sans. Jalankan node --test untuk pengujian lokal. Simpan VIDEO_KEY sebagai 64 digit heksadesimal di luar Git. Jangan mengganti kunci tanpa mengenkripsi ulang aset dan memperhitungkan draf tertunda. Gunakan GitHub Actions secrets BUFFER_API_KEY, YOUTUBE_CHANNEL_ID, TIKTOK_CHANNEL_ID dan APIFY_TOKEN. Batasi akses tulis hanya untuk pengelola tepercaya.
 
 Sesudah persetujuan, workflow mencocokkan hash paket, video, caption dan jam tayang. Paket dikomit dalam bentuk terenkripsi, kemudian job yang sama memanggil Buffer. Tag claim mencegah pengiriman ulang. Jika permintaan berhenti sesudah penguncian, periksa status di Buffer. Jangan jalankan watcher lokal bersamaan.
+## Suara karakter dan musik
+
+Volt memakai suara cepat bernada tinggi, Komet cerah, Rotor rendah, dan Siklon lebih tenang. Pengisi suara untuk empat balon dialog mengikuti label tokoh, lalu karakter tengah membaca empat tips dan karakter kiri menutup video. Tiap klip disesuaikan dengan durasi adegan. Musik mengecil selama dialog. Tema instrumental dipilih dari tanggal Sabtu terakhir menurut tanggal tayang WIB dan dipakai hingga Jumat.
+
+Runner membaca arsip audio terenkripsi dan menghentikan render jika suara yang dibutuhkan tidak tersedia. Untuk memperbarui naskah atau profil suara, siapkan work/scripts.txt sesuai katalog, jalankan python cloud/voices.py dengan edge-tts (teks dikirim ke layanan suara), periksa dengan python cloud/check_audio.py, kemudian jalankan node --env-file=.env.publish cloud/audio-assets.mjs pack. Simpan hanya arsip terenkripsi di Git. Untuk pengujian jalankan python cloud/test_sound.py.

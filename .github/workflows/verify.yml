@@ -2,7 +2,7 @@ name: Verify setup
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/verify.yml', 'cloud/*.mjs', 'cloud/*.py', '*.test.mjs']
+    paths: ['.github/workflows/verify.yml', 'cloud/*.mjs', 'cloud/*.py', '*.test.mjs', 'assets/voices.enc', 'assets/topics.enc']
 permissions:
   contents: read
 jobs:
@@ -32,3 +32,13 @@ jobs:
             select(await accounts(),process.env)
           } catch { process.exit(1) }
           JS
+
+      - name: Test weekly music and validate every dialogue clip
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-numpy
+          /usr/bin/python3 cloud/test_sound.py
+      - run: node cloud/audio-assets.mjs test
+        env:
+          VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
+      - run: /usr/bin/python3 cloud/check_audio.py
