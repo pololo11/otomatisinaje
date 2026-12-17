@@ -28,3 +28,10 @@ test('one upload and two channels even with replay',async()=>{
   await assert.rejects(run(),/duplicate/)
   assert.deepEqual(calls,['upload','youtube','tiktok'])
 })
+test('wrong file name never reaches the upload or the channel lookup',async()=>{
+  await assert.rejects(deliver(data,'approved/other.enc',null,()=>assert.fail('unexpected request')),/filename/)
+})
+test('non-production slots stay local',()=>{
+  for (const dueAt of ['2099-12-18T15:00:00+07:00','2099-12-17T12:00:00+07:00'])
+    assert.throws(()=>prepare({...meta,dueAt},bytes),/slot/)
+})
