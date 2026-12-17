@@ -1,0 +1,36 @@
+name: Setujui video
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: 'Tempel kode draf yang telah Anda tinjau'
+        required: true
+        type: string
+      approve:
+        description: 'Saya setuju menjadwalkan draf ini ke TikTok dan YouTube'
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: write
+concurrency:
+  group: approve-${{ inputs.code }}
+  cancel-in-progress: false
+jobs:
+  approve:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && inputs.approve
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node cloud/run.mjs approve
+        env:
+          CODE: ${{ inputs.code }}
+          GITHUB_TOKEN: ${{ github.token }}
+          VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          YOUTUBE_CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID }}
+          TIKTOK_CHANNEL_ID: ${{ secrets.TIKTOK_CHANNEL_ID }}

@@ -1,0 +1,55 @@
+name: Produksi harian
+on:
+  schedule:
+    - cron: '30 3 * * *'
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Tanggal dan jam tayang WIB, misalnya 2026-12-18-1200'
+        required: true
+        type: string
+  push:
+    branches: [main]
+    paths: ['cloud/first-run']
+permissions:
+  contents: write
+concurrency:
+  group: daily-production
+  cancel-in-progress: false
+jobs:
+  render:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test
+      - id: plan
+        run: node cloud/run.mjs init
+        env:
+          SLOT: ${{ github.event_name == 'push' && '2026-12-18-1200' || inputs.slot }}
+          CRON: ${{ github.event.schedule }}
+          GITHUB_TOKEN: ${{ github.token }}
+          VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+      - if: steps.plan.outputs.skip != 'yes'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-pil python3-numpy fonts-dejavu-core
+      - if: steps.plan.outputs.skip != 'yes'
+        run: node cloud/assets.mjs
+        env:
+          VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
+      - if: steps.plan.outputs.skip != 'yes'
+        run: /usr/bin/python3 cloud/render.py
+      - if: steps.plan.outputs.skip != 'yes'
+        run: node cloud/run.mjs review
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
