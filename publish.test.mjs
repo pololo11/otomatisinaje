@@ -1,4 +1,4 @@
-﻿import test from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import {seal,open,fingerprint,prepare} from './approve.mjs'
 import {deliver} from './publish.mjs'
@@ -32,6 +32,14 @@ test('wrong file name never reaches the upload or the channel lookup',async()=>{
   await assert.rejects(deliver(data,'approved/other.enc',null,()=>assert.fail('unexpected request')),/filename/)
 })
 test('non-production slots stay local',()=>{
-  for (const dueAt of ['2099-12-18T15:00:00+07:00','2099-12-17T12:00:00+07:00'])
+  for (const dueAt of ['2099-12-18T15:00:00+07:00','2099-02-30T12:00:00+07:00'])
     assert.throws(()=>prepare({...meta,dueAt},bytes),/slot/)
+})
+test('both WIB slots accept approved videos on all seven days',()=>{
+  for(let day=10;day<=16;day++) for(const hour of [12,18]){
+    const dueAt='2099-12-'+day+'T'+hour+':00:00+07:00'
+    const posts=prepare({...meta,dueAt},bytes)
+    assert.equal(posts.length,2)
+    for(const post of posts) assert.equal(Date.parse(post.dueAt),Date.parse(dueAt))
+  }
 })

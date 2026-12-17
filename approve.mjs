@@ -1,4 +1,4 @@
-﻿import {createCipheriv,createDecipheriv,randomBytes,createHmac} from 'node:crypto'
+import {createCipheriv,createDecipheriv,randomBytes,createHmac} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {plan} from './buffer.mjs'
@@ -25,7 +25,7 @@ export function open(data){
 export function prepare(meta,bytes){
   const {title,caption,dueAt,madeForKids,categoryId,ai}=meta
   if(!/^\d{4}-\d\d-\d\dT(12|18):00:00\+07:00$/.test(dueAt) ||
-     ![0,3,5,6].includes(new Date(dueAt).getUTCDay())) throw Error('Invalid publication slot')
+     !Number.isFinite(Date.parse(dueAt)) || new Date(dueAt).toISOString().slice(0,10)!==dueAt.slice(0,10)) throw Error('Invalid publication slot')
   if(bytes.toString('ascii',4,8)!=='ftyp'||bytes.length>95*1024*1024) throw Error('Expected MP4 up to 95 MiB')
   const posts=plan(title,caption,madeForKids,categoryId,dueAt)
   if(ai){
