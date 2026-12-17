@@ -1,8 +1,5 @@
 name: Produksi harian
 on:
-  push:
-    branches: [main]
-    paths: ['cloud/full-narration']
   schedule:
     - cron: '30 3 * * *'
     - cron: '5 4 * * *'
@@ -35,7 +32,7 @@ jobs:
       - id: plan
         run: node cloud/run.mjs init
         env:
-          SLOT: ${{ github.event_name == 'push' && '2026-12-18-1200' || inputs.slot }}
+          SLOT: ${{ inputs.slot }}
           CRON: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ github.token }}
           VIDEO_KEY: ${{ secrets.VIDEO_KEY }}
