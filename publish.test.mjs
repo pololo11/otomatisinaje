@@ -43,3 +43,14 @@ test('both WIB slots accept approved videos on all seven days',()=>{
     for(const post of posts) assert.equal(Date.parse(post.dueAt),Date.parse(dueAt))
   }
 })
+test('a YouTube daily limit preserves TikTok delivery and reports partial status',async()=>{
+  const calls=[]
+  const result=await deliver(data,path,async()=>{},async()=>['youtube','tiktok'].map(service=>({service,id:service,org:'one'})),
+    async()=>'video',async(_, {input})=>{
+      calls.push(input.channelId)
+      if(input.channelId==='youtube')return {createPost:{message:'You have already scheduled the maximum number of posts YouTube allows in a day (1).'}}
+      return {createPost:{post:{...input,status:'scheduled'}}}
+    })
+  assert.deepEqual(calls,['youtube','tiktok'])
+  assert.equal(result.youtubeLimited,true)
+})

@@ -24,3 +24,11 @@ test('evening Vardora episode differs from the noon preview',()=>{
  const episodes=[['vardora.io','office'],['other','test'],['vardora.io','room']]
  assert.deepEqual(rowsFor('2026-12-18-1800',episodes),[episodes[2]])
 })
+import {pickEpisode} from './run.mjs'
+test('trend match favors unused material and avoids immediate repeats',()=>{
+ const a=['-','kantor','Spreadsheet'],b=['-','toko','Kamera']
+ const prev={name:'Terjadwal 2026-12-18-1200 WIB',body:'Preview\r\n\r\nKamera\r\n1. Pilih',created_at:'2026-12-18T01:00:00Z'}
+ assert.equal(pickEpisode([a,b],['tips kamera'],[]),b)
+ assert.equal(pickEpisode([a,b],['tips kamera'],[prev]),a)
+ assert.equal(pickEpisode([a,b],['tips kamera'],[prev,{...prev,body:'\n\nSpreadsheet\n',created_at:'2026-12-15T01:00:00Z'}]),a)
+})

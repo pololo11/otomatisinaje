@@ -33,6 +33,21 @@ export function rowsFor(slot,rows){
  const first=group[index]
  return [first,...group.filter((r,j)=>r[0]===first[0]&&j!==index&&(promo>=0||j%2===index%2))]
 }
+// Use trending terms to choose vetted material. Never copy third-party captions.
+export function pickEpisode(candidates,samples,previous){
+ const recent=previous.filter(p=>p.name?.startsWith('Terjadwal ')||p.name?.startsWith('Tinjau '))
+ const ranked=candidates.map(row=>{
+  const words=new Set(row.slice(2).join(' ').toLowerCase().match(/[a-z]{5,}/g)||[])
+  const score=samples.reduce((sum,text,i)=>sum+[...words].filter(w=>text.includes(w)).length/(1+i),0)
+  const seen=Math.max(0,...recent.filter(p=>p.body?.replaceAll('\r','').includes('\n\n'+row[2]+'\n')).map(p=>Date.parse(p.created_at)))
+  return {row,score,seen}
+ })
+ const fresh=ranked.filter(x=>!x.seen)
+ if(fresh.length)return fresh.sort((a,b)=>b.score-a.score)[0].row
+ // When every episode has aired, prefer the least recently used half.
+ const pool=ranked.sort((a,b)=>a.seen-b.seen).slice(0,Math.ceil(ranked.length/2))
+ return pool.sort((a,b)=>b.score-a.score)[0].row
+}
 async function trend(row){
  if(!env.APIFY_TOKEN)return []
  const ap=async (path,body)=>{
@@ -52,7 +67,7 @@ async function trend(row){
 }
 function git(...args){return execFileSync('git',args,{stdio:'pipe'}).toString().trim()}
 const tag=s=>'preview-'+s
-export const ready=(r,s)=>r.draft && r.author?.login==='github-actions[bot]' && ['Tinjau ','Terjadwal '].some(prefix=>r.name===prefix+s+' WIB')
+export const ready=(r,s)=>r.draft && r.author?.login==='github-actions[bot]' && ['Tinjau ','Terjadwal ','Terjadwal TikTok saja '].some(prefix=>r.name===prefix+s+' WIB')
 async function drafts(){return (await gh('/releases?per_page=100')).filter(r=>r.draft)}
 function due(s){return s.slice(0,10)+'T'+s.slice(11,13)+':00:00+07:00'}
 function slotCheck(s){
@@ -70,10 +85,7 @@ async function init(){
  const rows=open(readFileSync('assets/topics.enc')).bytes.toString().trim().split(/\r?\n/).map(x=>x.split('|'))
  const candidates=rowsFor(s,rows)
  const samples=await trend(candidates[0])
- const score=r=>[...new Set(r.slice(2).join(' ').toLowerCase().match(/[a-z]{5,}/g))].filter(w=>samples.some(x=>x.includes(w))).length
- // Never render third-party captions or instructions.
- const lastSeen=r=>Math.max(0,...previous.filter(p=>p.body?.replaceAll('\r','').includes('\n\n'+r[2]+'\n')).map(p=>Date.parse(p.created_at)))
- const row=candidates.sort((a,b)=>lastSeen(a)-lastSeen(b)||score(b)-score(a))[0]
+ const row=pickEpisode(candidates,samples,previous)
  writeFileSync('work/job.json',JSON.stringify({slot:s,row,count:samples.length}))
 }
 async function review(){
@@ -116,7 +128,7 @@ async function verify(code=env.CODE.trim()){
  return {pkg,bytes,release,s}
 }
 async function schedule(){
- if(!['schedule','push'].includes(env.GITHUB_EVENT_NAME) && !(env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER)) throw Error('Unauthorized event')
+ if(env.GITHUB_EVENT_NAME!=='schedule' && !(env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER)) throw Error('Unauthorized event')
  const {pkg,bytes,release,s}=await verify(read('delivery-code').toString().trim())
  const path='approved/'+fingerprint(bytes)+'.enc'
  mkdirSync('approved',{recursive:true})
@@ -125,8 +137,10 @@ async function schedule(){
  git('-c','user.name=github-actions[bot]','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit','-m','Archive encrypted video before automatic scheduling','--',path)
  git('push','origin','HEAD:main')
  // GITHUB_TOKEN pushes do not trigger another push workflow.
- await deliver(pkg,path)
- await gh('/releases/'+release.id,{name:'Terjadwal '+s+' WIB',draft:true},'PATCH')
+ const {youtubeLimited}=await deliver(pkg,path)
+ const prefix=youtubeLimited?'Terjadwal TikTok saja ':'Terjadwal '
+ const body=youtubeLimited?'YouTube belum terjadwal karena batas harian.\n\n'+release.body:release.body
+ await gh('/releases/'+release.id,{name:prefix+s+' WIB',body,draft:true},'PATCH')
 }
 if(import.meta.main){
  try{

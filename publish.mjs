@@ -1,4 +1,4 @@
-﻿import {execFileSync} from 'node:child_process'
+import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {open,prepare,fingerprint} from './approve.mjs'
 import {accounts,select,upload,graphql} from './buffer.mjs'
@@ -20,11 +20,17 @@ export async function deliver(data,path,lock=claim,lookup=accounts,store=upload,
   const channels=select(await lookup(),process.env)
   await lock(id)
   const asset=await store('video.mp4',bytes,channels[0].org)
-  let failed=false
+  let failed=false, youtubeLimited=false
   for(const [i,c] of channels.entries()){
     try {
       const input={...posts[i],channelId:c.id,assets:[{video:{id:asset}}]}
-      const post=(await send(mutation,{input})).createPost?.post
+      const result=(await send(mutation,{input})).createPost
+      if(c.service==='youtube' && result?.message?.includes('maximum number of posts YouTube allows in a day')){
+        youtubeLimited=true
+        console.warn('YouTube daily limit reached')
+        continue
+      }
+      const post=result?.post
       if(post?.status!=='scheduled'||post.schedulingType!=='automatic'||Date.parse(post.dueAt)!==Date.parse(meta.dueAt))
         throw Error('Not confirmed')
       console.log(c.service+' scheduled')
@@ -34,6 +40,7 @@ export async function deliver(data,path,lock=claim,lookup=accounts,store=upload,
     }
   }
   if(failed)throw Error('Check Buffer')
+  return {youtubeLimited}
 }
 if(import.meta.main){
   try{
